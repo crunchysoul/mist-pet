@@ -1,0 +1,63 @@
+{
+  "manifestVersion": 2,
+  "id": "mist-pet",
+  "name": "MIST Pet",
+  "version": "0.1.0",
+  "description": "A floating Pantheon-inspired MIST companion in your Orca sidebar. Pet her, feed her light, and watch her react live to your workspace agents.",
+  "author": {
+    "name": "crunchysoul",
+    "url": "https://github.com/crunchysoul"
+  },
+  "repository": "https://github.com/crunchysoul/mist-pet",
+  "homepage": "https://github.com/crunchysoul/mist-pet",
+  "license": "MIT",
+  "icon": "icon.png",
+  "cover": {
+    "path": "cover.png",
+    "alt": "MIST Pet floating luminous crystal companion next to the interactive Orca sidebar panel"
+  },
+  "screenshots": [
+    {
+      "path": "screenshots/dark.png",
+      "alt": "MIST Pet floating in Orca Dark Theme sidebar reacting to a working agent",
+      "caption": "Dark Theme — live agent status reactions, Resonance meter, and interactive 3D crystal",
+      "theme": "dark"
+    },
+    {
+      "path": "screenshots/light.png",
+      "alt": "MIST Pet floating in Orca Light Theme sidebar inside a high-contrast sky portal",
+      "caption": "Light Theme — crisp cosmic sky portal keeps MIST glowing on light surfaces",
+      "theme": "light"
+    }
+  ],
+  "engines": {
+    "orca": ">=1.4.274"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "mist-pet",
+        "title": "MIST",
+        "icon": {
+          "path": "M12 2L19 12L12 22L5 12ZM12 2L13.5 12L12 22M5 12L19 12",
+          "viewBox": "0 0 24 24",
+          "mode": "stroke"
+        },
+        "entry": "panel/index.html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    }
+  ]
+}

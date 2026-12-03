@@ -1,0 +1,1297 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MIST Pet</title>
+    <style>
+      :root {
+        --bg: var(--orca-background, #0b111d);
+        --fg: var(--orca-foreground, #e8f4ff);
+        --card: var(--orca-card, #111a2b);
+        --muted: var(--orca-muted, rgba(255, 255, 255, 0.06));
+        --muted-fg: var(--orca-muted-foreground, #8aa6c2);
+        --border: var(--orca-border, rgba(148, 226, 255, 0.16));
+        --accent: var(--orca-accent, rgba(105, 228, 255, 0.16));
+        --radius: var(--orca-radius, 12px);
+        --font: var(--orca-font-sans, -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif);
+        --mono: var(--orca-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html, body {
+        height: 100%;
+      }
+
+      body {
+        font-family: var(--font);
+        font-size: 12.5px;
+        color: var(--fg);
+        background: var(--bg);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        user-select: none;
+        -webkit-user-select: none;
+        overflow-x: hidden;
+      }
+
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .title-group {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+
+      .title {
+        font-size: 13.5px;
+        font-weight: 650;
+        letter-spacing: 0.03em;
+      }
+
+      .bond-pill {
+        font-size: 10.5px;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(92, 220, 255, 0.16);
+        color: #7eeeff;
+        border: 1px solid rgba(125, 232, 255, 0.34);
+        white-space: nowrap;
+      }
+
+      html.light .bond-pill {
+        background: rgba(14, 116, 214, 0.10);
+        color: #0b5cab;
+        border-color: rgba(14, 116, 214, 0.25);
+      }
+
+      .mood-tag {
+        font-size: 11px;
+        color: var(--muted-fg);
+        white-space: nowrap;
+      }
+
+      /* Sky portal: dark cosmic vignette in both themes so MIST's cyan light always shines crisply */
+      .stage-card {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 1 / 1.05;
+        min-height: 210px;
+        max-height: 310px;
+        border-radius: calc(var(--radius) + 4px);
+        overflow: hidden;
+        border: 1px solid var(--border);
+        background: radial-gradient(circle at 50% 42%, #172b4d 0%, #0b1426 60%, #060a14 100%);
+        box-shadow: inset 0 1px 0 rgba(185, 244, 255, 0.14);
+        cursor: grab;
+        touch-action: none;
+      }
+
+      .stage-card:active {
+        cursor: grabbing;
+      }
+
+      html.light .stage-card {
+        border-color: rgba(18, 42, 74, 0.18);
+        box-shadow: 0 4px 16px rgba(10, 25, 48, 0.14), inset 0 1px 0 rgba(185, 244, 255, 0.18);
+      }
+
+      #mistCanvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .speech {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 10px;
+        display: flex;
+        justify-content: center;
+        pointer-events: none;
+      }
+
+      .speech-bubble {
+        max-width: 100%;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(9, 17, 32, 0.78);
+        border: 1px solid rgba(145, 232, 255, 0.34);
+        color: #e9f9ff;
+        font-size: 11.5px;
+        line-height: 1.3;
+        text-align: center;
+        backdrop-filter: blur(8px);
+        opacity: 0;
+        transform: translateY(-4px) scale(0.97);
+        transition: opacity 0.25s ease, transform 0.25s ease;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .speech-bubble.visible {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+
+      .stage-hint {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 8px;
+        text-align: center;
+        font-size: 10.5px;
+        color: rgba(188, 224, 248, 0.58);
+        pointer-events: none;
+        letter-spacing: 0.02em;
+      }
+
+      .actions {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      button {
+        appearance: none;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--fg);
+        font: inherit;
+        font-size: 11.5px;
+        font-weight: 550;
+        padding: 7px 6px;
+        border-radius: var(--radius);
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      button:hover {
+        background: var(--accent);
+        border-color: rgba(125, 230, 255, 0.45);
+      }
+
+      button:active {
+        transform: scale(0.97);
+      }
+
+      button.active {
+        background: rgba(88, 214, 255, 0.18);
+        border-color: rgba(125, 232, 255, 0.62);
+      }
+
+      html.light button.active {
+        background: rgba(18, 122, 226, 0.12);
+        border-color: rgba(18, 122, 226, 0.45);
+        color: #0b5cab;
+      }
+
+      .stats-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 10px 11px;
+        display: grid;
+        gap: 8px;
+      }
+
+      .meter-row {
+        display: grid;
+        gap: 4px;
+      }
+
+      .meter-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        color: var(--muted-fg);
+      }
+
+      .meter-head strong {
+        color: var(--fg);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .bar-track {
+        height: 5px;
+        border-radius: 999px;
+        background: var(--muted);
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        border-radius: 999px;
+        transition: width 0.35s ease;
+      }
+
+      .bar-fill.luminance {
+        background: linear-gradient(90deg, #2b82f6, #7beeff, #ffffff);
+      }
+
+      .bar-fill.resonance {
+        background: linear-gradient(90deg, #3b82f6, #56d8ff);
+      }
+
+      .status-bar {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 8px 11px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 11.5px;
+      }
+
+      .status-line {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+      }
+
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        flex-shrink: 0;
+        background: #67e8f9;
+        box-shadow: 0 0 8px rgba(103, 232, 249, 0.75);
+      }
+
+      .dot.working {
+        background: #38bdf8;
+        box-shadow: 0 0 9px rgba(56, 189, 248, 0.85);
+      }
+
+      .dot.waiting {
+        background: #fbbf24;
+        box-shadow: 0 0 9px rgba(251, 191, 36, 0.85);
+      }
+
+      .dot.done {
+        background: #34d399;
+        box-shadow: 0 0 9px rgba(52, 211, 153, 0.85);
+      }
+
+      .dot.resting {
+        background: #818cf8;
+        box-shadow: 0 0 6px rgba(129, 140, 248, 0.6);
+      }
+
+      .status-text {
+        color: var(--fg);
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .workspace-meta {
+        font-family: var(--mono);
+        font-size: 10.5px;
+        color: var(--muted-fg);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <div class="title-group">
+        <span class="title">MIST</span>
+        <span class="bond-pill" id="bondBadge">Synced</span>
+      </div>
+      <span class="mood-tag" id="moodLabel">Floating</span>
+    </header>
+
+    <section class="stage-card" id="stageCard" aria-label="Interactive MIST companion">
+      <canvas id="mistCanvas" role="img" aria-label="Floating MIST crystal pet"></canvas>
+      <div class="speech" aria-live="polite">
+        <div class="speech-bubble" id="speechBubble"></div>
+      </div>
+      <div class="stage-hint" id="stageHint">Rub to pet · Click to boop</div>
+    </section>
+
+    <section class="actions">
+      <button id="feedBtn" type="button">Feed Light</button>
+      <button id="orbitBtn" type="button">360° Orbit</button>
+      <button id="restBtn" type="button">Meditate</button>
+    </section>
+
+    <section class="stats-card">
+      <div class="meter-row">
+        <div class="meter-head">
+          <span>Luminance</span>
+          <strong id="lumVal">88%</strong>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill luminance" id="lumBar" style="width: 88%"></div>
+        </div>
+      </div>
+      <div class="meter-row">
+        <div class="meter-head">
+          <span>Resonance · <span id="petCount">0 pets</span></span>
+          <strong id="resVal">Lv 1</strong>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill resonance" id="resBar" style="width: 10%"></div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="status-bar">
+      <div class="status-line">
+        <span class="dot" id="statusDot"></span>
+        <span class="status-text" id="agentSummary">All calm in your workspace</span>
+      </div>
+      <div class="workspace-meta" id="workspaceMeta">Floating in Orca</div>
+    </footer>
+
+    <script>
+      (() => {
+        const STORAGE_KEY = 'mist-pet-state-v1';
+
+        // 3D elongated square bipyramid (Pantheon MIST proportions)
+        const H = 1.0;
+        const R = 0.57;
+        const CAMERA_Z = 5.4;
+
+        const BASE_VERTS = [
+          [0, H, 0],
+          [0, -H, 0],
+          [0, 0, R],
+          [R, 0, 0],
+          [0, 0, -R],
+          [-R, 0, 0],
+        ];
+
+        const FACES = [
+          [0, 5, 2, true],
+          [0, 2, 3, true],
+          [0, 3, 4, true],
+          [0, 4, 5, true],
+          [1, 2, 5, false],
+          [1, 3, 2, false],
+          [1, 4, 3, false],
+          [1, 5, 4, false],
+        ];
+
+        const normalize = (v) => {
+          const len = Math.hypot(v[0], v[1], v[2]) || 1;
+          return [v[0] / len, v[1] / len, v[2] / len];
+        };
+        const cross = (a, b) => [
+          a[1] * b[2] - a[2] * b[1],
+          a[2] * b[0] - a[0] * b[2],
+          a[0] * b[1] - a[1] * b[0],
+        ];
+        const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+        const rgb = (r, g, b, a) =>
+          `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${a.toFixed(3)})`;
+
+        const KEY_LIGHT = normalize([0.74, 0.56, 0.48]);
+        const FILL_LIGHT = normalize([-0.55, 0.42, 0.42]);
+
+        function rotatePoint(p, rx, ry, rz) {
+          const cy = Math.cos(ry), sy = Math.sin(ry);
+          const x1 = p[0] * cy + p[2] * sy;
+          const y1 = p[1];
+          const z1 = -p[0] * sy + p[2] * cy;
+
+          const cx = Math.cos(rx), sx = Math.sin(rx);
+          const x2 = x1;
+          const y2 = y1 * cx - z1 * sx;
+          const z2 = y1 * sx + z1 * cx;
+
+          const cz = Math.cos(rz), sz = Math.sin(rz);
+          return [x2 * cz - y2 * sz, x2 * sz + y2 * cz, z2];
+        }
+
+        // Pet state (persisted)
+        const state = {
+          pets: 0,
+          xp: 0,
+          luminance: 88,
+          orbit: false,
+          resting: false,
+          lastSeenAt: Date.now(),
+        };
+
+        // Live ephemeral state
+        const live = {
+          agentMode: 'idle', // 'idle' | 'working' | 'waiting' | 'done'
+          workingCount: 0,
+          waitingCount: 0,
+          workspaceLabel: 'Floating in Orca',
+          pointerX: 0,
+          pointerY: 0,
+          pointerInside: false,
+          gazeX: 0,
+          gazeY: 0,
+          spinBoost: 0,
+          happyBoost: 0,
+          celebrateBoost: 0,
+          petAccum: 0,
+          lastPointer: null,
+          reducedMotion: false,
+          particles: [],
+          orbs: [],
+          ripples: [],
+          stars: Array.from({ length: 26 }, (_, i) => ({
+            x: ((i * 73 + 17) % 100) / 100,
+            y: ((i * 41 + 29) % 100) / 100,
+            r: 0.6 + ((i * 19) % 10) * 0.12,
+            phase: i * 1.37,
+          })),
+        };
+
+        const BOND_RANKS = [
+          { min: 0, label: 'Awakened' },
+          { min: 15, label: 'Familiar' },
+          { min: 45, label: 'Synced' },
+          { min: 100, label: 'Resonant' },
+          { min: 200, label: 'Uploaded Bond' },
+        ];
+
+        const BOOP_QUIPS = [
+          'Still floating.',
+          'Careful, I am translucent.',
+          'Did you just poke a CI?',
+          'Light looks nice from up here.',
+          'Zero gravity suits me.',
+          'Watching your terminals glow.',
+          'Every facet is accounted for.',
+        ];
+
+        const PET_QUIPS = [
+          'Warm.',
+          'Resonance rising.',
+          'That tickles my wireframe.',
+          'I like it here.',
+          'Core luminance stabilized.',
+        ];
+
+        const FEED_QUIPS = [
+          'Brighter already.',
+          'Pure photons. Thank you.',
+          'Internal light recharged.',
+        ];
+
+        // DOM refs
+        const stageCard = document.getElementById('stageCard');
+        const canvas = document.getElementById('mistCanvas');
+        const ctx = canvas.getContext('2d');
+        const speechBubble = document.getElementById('speechBubble');
+        const stageHint = document.getElementById('stageHint');
+        const bondBadge = document.getElementById('bondBadge');
+        const moodLabel = document.getElementById('moodLabel');
+        const feedBtn = document.getElementById('feedBtn');
+        const orbitBtn = document.getElementById('orbitBtn');
+        const restBtn = document.getElementById('restBtn');
+        const lumVal = document.getElementById('lumVal');
+        const lumBar = document.getElementById('lumBar');
+        const petCount = document.getElementById('petCount');
+        const resVal = document.getElementById('resVal');
+        const resBar = document.getElementById('resBar');
+        const statusDot = document.getElementById('statusDot');
+        const agentSummary = document.getElementById('agentSummary');
+        const workspaceMeta = document.getElementById('workspaceMeta');
+
+        let speechTimer = 0;
+        function say(text, durationMs = 2800) {
+          speechBubble.textContent = text;
+          speechBubble.classList.add('visible');
+          clearTimeout(speechTimer);
+          speechTimer = setTimeout(() => {
+            speechBubble.classList.remove('visible');
+          }, durationMs);
+        }
+
+        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+        // Storage helpers (orca.storage with localStorage fallback for standalone browser preview)
+        let saveTimer = 0;
+        function scheduleSave() {
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(async () => {
+            state.lastSeenAt = Date.now();
+            const payload = {
+              pets: state.pets,
+              xp: Math.round(state.xp),
+              luminance: Math.round(state.luminance),
+              orbit: state.orbit,
+              resting: state.resting,
+              lastSeenAt: state.lastSeenAt,
+            };
+            try {
+              if (typeof orca !== 'undefined' && orca.storage?.set) {
+                await orca.storage.set(STORAGE_KEY, payload);
+                return;
+              }
+            } catch {}
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+            } catch {}
+          }, 300);
+        }
+
+        async function loadState() {
+          let loaded = null;
+          try {
+            if (typeof orca !== 'undefined' && orca.storage?.get) {
+              loaded = await orca.storage.get(STORAGE_KEY);
+            }
+          } catch {}
+          if (!loaded) {
+            try {
+              const raw = localStorage.getItem(STORAGE_KEY);
+              if (raw) loaded = JSON.parse(raw);
+            } catch {}
+          }
+          if (loaded && typeof loaded === 'object') {
+            if (typeof loaded.pets === 'number') state.pets = Math.max(0, loaded.pets);
+            if (typeof loaded.xp === 'number') state.xp = Math.max(0, loaded.xp);
+            if (typeof loaded.luminance === 'number') {
+              const elapsedHrs = loaded.lastSeenAt
+                ? Math.max(0, (Date.now() - loaded.lastSeenAt) / 3600000)
+                : 0;
+              state.luminance = clamp(loaded.luminance - elapsedHrs * 3.5, 35, 100);
+            }
+            if (typeof loaded.orbit === 'boolean') state.orbit = loaded.orbit;
+            if (typeof loaded.resting === 'boolean') state.resting = loaded.resting;
+          }
+          syncHUD();
+        }
+
+        function computeLevel(xp) {
+          const level = Math.floor(xp / 20) + 1;
+          const pct = Math.round(((xp % 20) / 20) * 100);
+          let rank = BOND_RANKS[0].label;
+          for (const r of BOND_RANKS) {
+            if (xp >= r.min) rank = r.label;
+          }
+          return { level, pct, rank };
+        }
+
+        function currentMood() {
+          if (state.resting) return 'resting';
+          if (live.celebrateBoost > 0.15) return 'celebrating';
+          if (live.happyBoost > 0.25) return 'happy';
+          if (live.agentMode === 'waiting') return 'attention';
+          if (live.agentMode === 'working') return 'thinking';
+          return 'floating';
+        }
+
+        function syncHUD() {
+          const lum = Math.round(clamp(state.luminance, 0, 100));
+          lumVal.textContent = `${lum}%`;
+          lumBar.style.width = `${lum}%`;
+
+          const { level, pct, rank } = computeLevel(state.xp);
+          bondBadge.textContent = rank;
+          resVal.textContent = `Lv ${level}`;
+          resBar.style.width = `${Math.max(8, pct)}%`;
+          petCount.textContent = `${state.pets} ${state.pets === 1 ? 'pet' : 'pets'}`;
+
+          orbitBtn.classList.toggle('active', state.orbit);
+          restBtn.classList.toggle('active', state.resting);
+          restBtn.textContent = state.resting ? 'Wake Up' : 'Meditate';
+
+          const mood = currentMood();
+          const moodNames = {
+            floating: 'Floating',
+            thinking: 'Thinking',
+            attention: 'Waiting on you',
+            celebrating: 'Celebrating',
+            happy: 'Glowing',
+            resting: 'Meditating',
+          };
+          moodLabel.textContent = moodNames[mood] || 'Floating';
+
+          statusDot.className = 'dot';
+          if (state.resting) {
+            statusDot.classList.add('resting');
+            agentSummary.textContent = 'Resting in quiet low-glow mode';
+          } else if (live.agentMode === 'waiting') {
+            statusDot.classList.add('waiting');
+            agentSummary.textContent =
+              live.waitingCount > 1
+                ? `${live.waitingCount} agents waiting for you`
+                : 'An agent is waiting for your input';
+          } else if (live.agentMode === 'working') {
+            statusDot.classList.add('working');
+            agentSummary.textContent =
+              live.workingCount > 1
+                ? `${live.workingCount} agents working`
+                : 'Agent working in this workspace';
+          } else if (live.agentMode === 'done') {
+            statusDot.classList.add('done');
+            agentSummary.textContent = 'Latest agent turn finished';
+          } else {
+            agentSummary.textContent = 'All calm in your workspace';
+          }
+          workspaceMeta.textContent = live.workspaceLabel;
+        }
+
+        // Particle & effect spawners
+        function spawnSparkles(x, y, count, color = 'cyan') {
+          for (let i = 0; i < count; i++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 18 + Math.random() * 52;
+            live.particles.push({
+              x,
+              y,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 16,
+              r: 1.3 + Math.random() * 2.2,
+              life: 0.55 + Math.random() * 0.55,
+              maxLife: 1.1,
+              color,
+            });
+          }
+        }
+
+        function spawnRipple(x, y, color = 'cyan') {
+          live.ripples.push({ x, y, r: 10, maxR: Math.min(viewW, viewH) * 0.44, life: 1, color });
+        }
+
+        function spawnLightOrbs() {
+          const cx = viewW * 0.5;
+          const cy = viewH * 0.5;
+          for (let i = 0; i < 7; i++) {
+            const ang = (Math.PI * 2 * i) / 7 + Math.random() * 0.4;
+            const dist = Math.min(viewW, viewH) * (0.38 + Math.random() * 0.08);
+            live.orbs.push({
+              x: cx + Math.cos(ang) * dist,
+              y: cy + Math.sin(ang) * dist,
+              delay: i * 0.05,
+              r: 3 + Math.random() * 2,
+            });
+          }
+        }
+
+        // Interactions
+        let viewW = 260;
+        let viewH = 270;
+
+        function resizeCanvas() {
+          const rect = stageCard.getBoundingClientRect();
+          viewW = Math.max(160, Math.round(rect.width));
+          viewH = Math.max(160, Math.round(rect.height));
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(viewW * dpr);
+          canvas.height = Math.round(viewH * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        const ro = new ResizeObserver(resizeCanvas);
+        ro.observe(stageCard);
+        resizeCanvas();
+
+        function isNearCrystal(x, y) {
+          const dx = (x - viewW * 0.5) / (Math.min(viewW, viewH) * 0.28);
+          const dy = (y - viewH * 0.5) / (Math.min(viewW, viewH) * 0.42);
+          return dx * dx + dy * dy <= 1.25;
+        }
+
+        stageCard.addEventListener('pointermove', (e) => {
+          const rect = stageCard.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          live.pointerInside = true;
+          live.pointerX = clamp((x / rect.width - 0.5) * 2, -1, 1);
+          live.pointerY = clamp((y / rect.height - 0.5) * 2, -1, 1);
+
+          if (live.lastPointer && isNearCrystal(x, y)) {
+            const dist = Math.hypot(x - live.lastPointer.x, y - live.lastPointer.y);
+            live.petAccum += dist;
+            if (Math.random() < 0.35 && dist > 2) {
+              spawnSparkles(x, y, 1, 'cyan');
+            }
+            if (live.petAccum > 140) {
+              live.petAccum = 0;
+              if (state.resting) state.resting = false;
+              state.pets += 1;
+              state.xp += 3;
+              state.luminance = clamp(state.luminance + 4, 0, 100);
+              live.happyBoost = 1;
+              stageHint.style.opacity = '0';
+              spawnSparkles(viewW * 0.5, viewH * 0.48, 8, 'cyan');
+              if (state.pets === 1 || state.pets % 3 === 0) {
+                say(pick(PET_QUIPS));
+              }
+              syncHUD();
+              scheduleSave();
+            }
+          }
+          live.lastPointer = { x, y };
+        });
+
+        stageCard.addEventListener('pointerleave', () => {
+          live.pointerInside = false;
+          live.lastPointer = null;
+          live.petAccum = 0;
+        });
+
+        stageCard.addEventListener('click', (e) => {
+          const rect = stageCard.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          if (state.resting) {
+            state.resting = false;
+            say('Awake and floating.');
+          } else {
+            say(pick(BOOP_QUIPS));
+          }
+          live.spinBoost += Math.PI * 2;
+          live.happyBoost = Math.max(live.happyBoost, 0.85);
+          state.xp += 1;
+          state.luminance = clamp(state.luminance + 2, 0, 100);
+          stageHint.style.opacity = '0';
+          spawnRipple(viewW * 0.5, viewH * 0.5, 'cyan');
+          spawnSparkles(x, y, 10, 'cyan');
+          syncHUD();
+          scheduleSave();
+        });
+
+        feedBtn.addEventListener('click', () => {
+          if (state.resting) state.resting = false;
+          spawnLightOrbs();
+          state.luminance = clamp(state.luminance + 18, 0, 100);
+          state.xp += 4;
+          live.happyBoost = 1;
+          say(pick(FEED_QUIPS));
+          syncHUD();
+          scheduleSave();
+        });
+
+        orbitBtn.addEventListener('click', () => {
+          state.orbit = !state.orbit;
+          if (state.orbit && state.resting) state.resting = false;
+          say(state.orbit ? '360° orbit engaged.' : 'Returning to gentle hover.');
+          syncHUD();
+          scheduleSave();
+        });
+
+        restBtn.addEventListener('click', () => {
+          state.resting = !state.resting;
+          say(state.resting ? 'Dimming core. Wake me anytime.' : 'Core lit. Ready.');
+          syncHUD();
+          scheduleSave();
+        });
+
+        // Live prefers-reduced-motion observer
+        const rmQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        if (rmQuery) {
+          live.reducedMotion = rmQuery.matches;
+          const onRmChange = (ev) => {
+            live.reducedMotion = ev.matches;
+          };
+          if (rmQuery.addEventListener) rmQuery.addEventListener('change', onRmChange);
+          else if (rmQuery.addListener) rmQuery.addListener(onRmChange);
+        }
+
+        // Orca host integration (workspace + live agent status)
+        function applyAgentList(agents) {
+          const list = Array.isArray(agents) ? agents : [];
+          let working = 0;
+          let waiting = 0;
+          let done = 0;
+          for (const a of list) {
+            if (a.state === 'working') working += 1;
+            else if (a.state === 'waiting' || a.state === 'blocked') waiting += 1;
+            else if (a.state === 'done') done += 1;
+          }
+          const prevMode = live.agentMode;
+          live.workingCount = working;
+          live.waitingCount = waiting;
+          if (waiting > 0) live.agentMode = 'waiting';
+          else if (working > 0) live.agentMode = 'working';
+          else if (done > 0) live.agentMode = 'done';
+          else live.agentMode = 'idle';
+
+          if (prevMode === 'working' && live.agentMode === 'done' && !state.resting) {
+            live.celebrateBoost = 1;
+            spawnRipple(viewW * 0.5, viewH * 0.5, 'mint');
+            spawnSparkles(viewW * 0.5, viewH * 0.48, 16, 'mint');
+            say('Agent finished!');
+          } else if (prevMode !== 'waiting' && live.agentMode === 'waiting' && !state.resting) {
+            spawnRipple(viewW * 0.5, viewH * 0.5, 'amber');
+            say('An agent is waiting on you.');
+          }
+          syncHUD();
+        }
+
+        async function refreshHostContext() {
+          if (typeof orca === 'undefined' || !orca.host) return;
+          try {
+            if (orca.host.has?.('workspace.readContext')) {
+              const ctxData = await orca.host.call('workspace.readContext', {});
+              if (ctxData && (ctxData.displayName || ctxData.branch)) {
+                live.workspaceLabel = ctxData.branch
+                  ? `${ctxData.displayName || 'Workspace'} · ${ctxData.branch}`
+                  : ctxData.displayName;
+              } else {
+                live.workspaceLabel = 'Floating in Orca';
+              }
+            }
+          } catch {}
+          try {
+            if (orca.host.has?.('agents.list')) {
+              const res = await orca.host.call('agents.list', {});
+              applyAgentList(res?.agents);
+            }
+          } catch {}
+          syncHUD();
+        }
+
+        if (typeof orca !== 'undefined' && orca.on) {
+          try {
+            orca.on('workspace.changed', (payload) => {
+              const c = payload?.context;
+              if (c && (c.displayName || c.branch)) {
+                live.workspaceLabel = c.branch
+                  ? `${c.displayName || 'Workspace'} · ${c.branch}`
+                  : c.displayName;
+              } else {
+                live.workspaceLabel = 'Floating in Orca';
+              }
+              void refreshHostContext();
+            });
+          } catch {}
+          try {
+            orca.on('agent.status.changed', (payload) => {
+              if (payload?.state === 'done' && !state.resting) {
+                live.celebrateBoost = 1;
+                spawnRipple(viewW * 0.5, viewH * 0.5, 'mint');
+                spawnSparkles(viewW * 0.5, viewH * 0.48, 16, 'mint');
+                say('Agent turn complete.');
+              }
+              void refreshHostContext();
+            });
+          } catch {}
+          try {
+            orca.on('theme', () => {
+              syncHUD();
+            });
+          } catch {}
+        }
+
+        // Main animation & 3D MIST renderer
+        let lastNow = performance.now();
+        let elapsed = 0;
+
+        function render(now) {
+          const dt = Math.min(0.05, (now - lastNow) * 0.001);
+          lastNow = now;
+          if (!live.reducedMotion) elapsed += dt;
+
+          // Smooth decays
+          live.happyBoost = Math.max(0, live.happyBoost - dt * 0.42);
+          live.celebrateBoost = Math.max(0, live.celebrateBoost - dt * 0.32);
+          if (live.spinBoost > 0.001) {
+            const step = live.spinBoost * Math.min(1, dt * 1.9);
+            live.spinBoost -= step;
+          } else {
+            live.spinBoost = 0;
+          }
+
+          // Smooth pointer gaze
+          const targetGX = live.pointerInside ? live.pointerX : 0;
+          const targetGY = live.pointerInside ? live.pointerY : 0;
+          live.gazeX = lerp(live.gazeX, targetGX, Math.min(1, dt * 5));
+          live.gazeY = lerp(live.gazeY, targetGY, Math.min(1, dt * 5));
+
+          const mood = currentMood();
+          const lumFactor = clamp(state.luminance / 100, 0.35, 1.0);
+          const minDim = Math.min(viewW, viewH);
+          const cx = viewW * 0.5;
+          const cy = viewH * 0.5;
+
+          ctx.clearRect(0, 0, viewW, viewH);
+
+          // Ambient drifting starlight motes inside the sky portal
+          for (const st of live.stars) {
+            const twinkle = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 1.1 + st.phase));
+            ctx.fillStyle = rgb(175, 238, 255, twinkle * (state.resting ? 0.28 : 0.45));
+            ctx.beginPath();
+            ctx.arc(st.x * viewW, st.y * viewH, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Motion parameters by mood
+          const floatSpeed =
+            mood === 'celebrating' ? 2.6 :
+            mood === 'thinking' ? 1.65 :
+            mood === 'happy' ? 2.1 :
+            mood === 'resting' ? 0.65 : 1.15;
+          const floatAmp = minDim * (mood === 'resting' ? 0.018 : mood === 'happy' ? 0.044 : 0.034);
+          const lift = (live.happyBoost * 6 + live.celebrateBoost * 9);
+          const floatY = live.reducedMotion
+            ? 0
+            : Math.sin(elapsed * floatSpeed) * floatAmp +
+              Math.sin(elapsed * floatSpeed * 0.53) * (floatAmp * 0.25) - lift;
+
+          const pulseSpeed =
+            mood === 'celebrating' ? 5.2 :
+            mood === 'attention' ? 3.8 :
+            mood === 'thinking' ? 3.0 :
+            mood === 'resting' ? 0.9 : 1.65;
+          const rawPulse = live.reducedMotion
+            ? 0.55
+            : 0.5 + 0.38 * Math.sin(elapsed * pulseSpeed) + 0.12 * Math.sin(elapsed * pulseSpeed * 2.1 + 0.8);
+          const pulse = clamp(rawPulse * (state.resting ? 0.45 : 1) + live.happyBoost * 0.3, 0, 1);
+
+          const baseRotY = state.orbit
+            ? 0.27 + elapsed * (mood === 'thinking' ? 0.28 : 0.14)
+            : 0.27 + Math.sin(elapsed * (mood === 'thinking' ? 0.42 : 0.22)) * (mood === 'thinking' ? 0.26 : 0.15);
+          const rotY = baseRotY + live.gazeX * 0.34 - live.spinBoost;
+          const rotX = 0.055 + Math.sin(elapsed * floatSpeed * 0.7 + 0.6) * 0.04 - live.gazeY * 0.22;
+          const rotZ = Math.sin(elapsed * floatSpeed * 0.5 + 1.2) * 0.025 + live.gazeX * 0.05;
+
+          const baseScale = minDim * 0.33;
+          const rotated = BASE_VERTS.map((v) => rotatePoint(v, rotX, rotY, rotZ));
+          const projected = rotated.map((v) => {
+            const persp = CAMERA_Z / (CAMERA_Z - v[2]);
+            return {
+              x: cx + v[0] * baseScale * persp,
+              y: cy - v[1] * baseScale * persp + floatY,
+              z: v[2],
+            };
+          });
+
+          const core3D = rotatePoint([0, -0.02, 0], rotX, rotY, rotZ);
+          const corePersp = CAMERA_Z / (CAMERA_Z - core3D[2]);
+          const coreX = cx + core3D[0] * baseScale * corePersp;
+          const coreY = cy - core3D[1] * baseScale * corePersp + floatY;
+
+          // Subtle ground hover glow below MIST
+          const shadowScale = 1 - floatY / (minDim * 0.18);
+          const shadowW = minDim * 0.17 * clamp(shadowScale, 0.78, 1.18);
+          const shadowY = cy + baseScale * 1.16;
+          const shadowGrad = ctx.createRadialGradient(cx, shadowY, 1, cx, shadowY, shadowW);
+          shadowGrad.addColorStop(0, rgb(105, 228, 255, (state.resting ? 0.14 : 0.26) * lumFactor));
+          shadowGrad.addColorStop(1, 'rgba(30, 120, 240, 0)');
+          ctx.save();
+          ctx.translate(cx, shadowY);
+          ctx.scale(1, 0.24);
+          ctx.fillStyle = shadowGrad;
+          ctx.beginPath();
+          ctx.arc(0, 0, shadowW, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Expanding ripples (boop / attention / done)
+          for (let i = live.ripples.length - 1; i >= 0; i--) {
+            const rp = live.ripples[i];
+            rp.life -= dt * 1.15;
+            if (rp.life <= 0) {
+              live.ripples.splice(i, 1);
+              continue;
+            }
+            const curR = lerp(rp.maxR, rp.r, rp.life);
+            const col =
+              rp.color === 'amber' ? [251, 191, 36] :
+              rp.color === 'mint' ? [80, 245, 195] : [135, 238, 255];
+            ctx.strokeStyle = rgb(col[0], col[1], col[2], rp.life * 0.55);
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(coreX, coreY, curR, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Incoming light orbs (Feed Light)
+          for (let i = live.orbs.length - 1; i >= 0; i--) {
+            const orb = live.orbs[i];
+            if (orb.delay > 0) {
+              orb.delay -= dt;
+              continue;
+            }
+            orb.x = lerp(orb.x, coreX, Math.min(1, dt * 6.5));
+            orb.y = lerp(orb.y, coreY, Math.min(1, dt * 6.5));
+            const d = Math.hypot(orb.x - coreX, orb.y - coreY);
+            const g = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, orb.r * 3.2);
+            g.addColorStop(0, 'rgba(255,255,255,0.98)');
+            g.addColorStop(0.45, 'rgba(130,242,255,0.75)');
+            g.addColorStop(1, 'rgba(50,170,255,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(orb.x, orb.y, orb.r * 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            if (d < 8) {
+              live.orbs.splice(i, 1);
+              live.happyBoost = Math.min(1, live.happyBoost + 0.16);
+              spawnSparkles(coreX, coreY, 2, 'cyan');
+            }
+          }
+
+          // Front-facing triangles
+          const visibleFaces = [];
+          for (const [a, b, c, isUpper] of FACES) {
+            const va = rotated[a], vb = rotated[b], vc = rotated[c];
+            const normal = normalize(
+              cross(
+                [vb[0] - va[0], vb[1] - va[1], vb[2] - va[2]],
+                [vc[0] - va[0], vc[1] - va[1], vc[2] - va[2]]
+              )
+            );
+            const centroid = [
+              (va[0] + vb[0] + vc[0]) / 3,
+              (va[1] + vb[1] + vc[1]) / 3,
+              (va[2] + vb[2] + vc[2]) / 3,
+            ];
+            const toCam = normalize([-centroid[0], -centroid[1], CAMERA_Z - centroid[2]]);
+            if (dot(normal, toCam) > 0.001) {
+              visibleFaces.push({ indices: [a, b, c], isUpper, normal, avgZ: centroid[2] });
+            }
+          }
+          visibleFaces.sort((f1, f2) => f1.avgZ - f2.avgZ);
+
+          // Outer atmospheric halo
+          const auraRadius = minDim * (0.37 + pulse * 0.055);
+          const auraStrength = ((state.resting ? 0.18 : 0.34) + pulse * 0.16) * lumFactor;
+          const auraGrad = ctx.createRadialGradient(coreX, coreY, minDim * 0.03, coreX, coreY, auraRadius);
+          if (mood === 'attention') {
+            auraGrad.addColorStop(0, rgb(255, 244, 200, auraStrength));
+            auraGrad.addColorStop(0.45, rgb(125, 224, 255, auraStrength * 0.5));
+          } else if (mood === 'celebrating') {
+            auraGrad.addColorStop(0, rgb(210, 255, 245, auraStrength * 1.1));
+            auraGrad.addColorStop(0.45, rgb(92, 235, 230, auraStrength * 0.52));
+          } else {
+            auraGrad.addColorStop(0, rgb(185, 250, 255, auraStrength));
+            auraGrad.addColorStop(0.45, rgb(85, 212, 255, auraStrength * 0.44));
+          }
+          auraGrad.addColorStop(0.78, rgb(32, 128, 245, auraStrength * 0.12));
+          auraGrad.addColorStop(1, 'rgba(32, 128, 245, 0)');
+          ctx.fillStyle = auraGrad;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, auraRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          const drawFacePath = (f) => {
+            const p0 = projected[f.indices[0]];
+            const p1 = projected[f.indices[1]];
+            const p2 = projected[f.indices[2]];
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.closePath();
+          };
+
+          // Frosted crystal facets
+          const dim = state.resting ? 0.72 : 1.0;
+          for (const face of visibleFaces) {
+            const [ia, ib, ic] = face.indices;
+            const pApex = projected[ia];
+            const pB = projected[ib];
+            const pC = projected[ic];
+            const midEqX = (pB.x + pC.x) * 0.5;
+            const midEqY = (pB.y + pC.y) * 0.5;
+
+            const keyN = clamp(dot(face.normal, KEY_LIGHT), 0, 1);
+            const fillN = clamp(dot(face.normal, FILL_LIGHT), 0, 1);
+
+            let apexR, apexG, apexB, eqR, eqG, eqB, alpha;
+            if (face.isUpper) {
+              const frost = Math.pow(keyN, 1.35);
+              apexR = (lerp(82, 208, frost) + fillN * 14) * dim;
+              apexG = (lerp(176, 238, frost) + fillN * 12) * dim;
+              apexB = (lerp(218, 248, frost) + fillN * 6) * (state.resting ? 0.9 : 1);
+              eqR = lerp(142, 245, frost) * dim;
+              eqG = lerp(228, 253, frost) * dim;
+              eqB = lerp(248, 255, frost) * (state.resting ? 0.92 : 1);
+              alpha = lerp(0.84, 0.91, frost);
+            } else {
+              const aqua = Math.pow(keyN, 1.15);
+              apexR = (lerp(14, 72, aqua) + fillN * 8) * dim;
+              apexG = (lerp(84, 178, aqua) + fillN * 12) * dim;
+              apexB = (lerp(222, 218, aqua) + fillN * 10) * (state.resting ? 0.88 : 1);
+              eqR = lerp(64, 152, aqua) * dim;
+              eqG = lerp(188, 236, aqua) * dim;
+              eqB = lerp(248, 252, aqua) * (state.resting ? 0.92 : 1);
+              alpha = lerp(0.91, 0.86, aqua);
+            }
+
+            const grad = ctx.createLinearGradient(pApex.x, pApex.y, midEqX, midEqY);
+            grad.addColorStop(0, rgb(apexR, apexG, apexB, alpha));
+            grad.addColorStop(0.58, rgb(lerp(apexR, eqR, 0.55), lerp(apexG, eqG, 0.55), lerp(apexB, eqB, 0.55), alpha));
+            grad.addColorStop(1, rgb(eqR, eqG, eqB, Math.min(0.95, alpha + 0.04)));
+
+            ctx.beginPath();
+            drawFacePath(face);
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            ctx.strokeStyle = rgb(eqR, eqG, eqB, 0.35);
+            ctx.lineWidth = Math.max(0.5, minDim * 0.003);
+            ctx.stroke();
+          }
+
+          // Internal glowing core clipped inside the crystal
+          ctx.save();
+          ctx.beginPath();
+          for (const face of visibleFaces) drawFacePath(face);
+          ctx.clip();
+
+          ctx.globalCompositeOperation = 'screen';
+
+          const wideR = minDim * (0.23 + pulse * 0.045) * (state.resting ? 0.78 : 1);
+          const wideGrad = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, wideR);
+          wideGrad.addColorStop(0, rgb(255, 255, 255, 0.95 * lumFactor * dim));
+          wideGrad.addColorStop(0.32, rgb(206, 253, 255, (0.80 + pulse * 0.12) * lumFactor * dim));
+          wideGrad.addColorStop(0.62, rgb(100, 234, 255, (0.42 + pulse * 0.14) * lumFactor * dim));
+          wideGrad.addColorStop(1, 'rgba(40, 155, 255, 0)');
+          ctx.fillStyle = wideGrad;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, wideR, 0, Math.PI * 2);
+          ctx.fill();
+
+          const hotR = minDim * (0.115 + pulse * 0.032) * (state.resting ? 0.75 : 1);
+          const hotGrad = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, hotR);
+          hotGrad.addColorStop(0, rgb(255, 255, 255, 0.98 * lumFactor));
+          hotGrad.addColorStop(0.48, rgb(232, 255, 255, (0.82 + pulse * 0.12) * lumFactor * dim));
+          hotGrad.addColorStop(1, 'rgba(155, 245, 255, 0)');
+          ctx.fillStyle = hotGrad;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, hotR, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalCompositeOperation = 'source-over';
+          for (const face of visibleFaces) {
+            if (!face.isUpper) continue;
+            const keyN = clamp(dot(face.normal, KEY_LIGHT), 0, 1);
+            if (keyN < 0.45) continue;
+            const strength = (keyN - 0.45) * 0.46 * dim;
+            const p0 = projected[face.indices[0]];
+            const p1 = projected[face.indices[1]];
+            const p2 = projected[face.indices[2]];
+            const specGrad = ctx.createLinearGradient(p0.x, p0.y, (p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5);
+            specGrad.addColorStop(0, rgb(255, 255, 255, strength * 0.32));
+            specGrad.addColorStop(0.55, rgb(255, 255, 255, strength * 0.55));
+            specGrad.addColorStop(1, rgb(225, 250, 255, strength * 0.18));
+            ctx.beginPath();
+            drawFacePath(face);
+            ctx.fillStyle = specGrad;
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Crisp glowing wireframe ridges
+          const edgeCounts = new Map();
+          for (const face of visibleFaces) {
+            const [i0, i1, i2] = face.indices;
+            for (const [u, v] of [[i0, i1], [i1, i2], [i2, i0]]) {
+              const a = Math.min(u, v), b = Math.max(u, v);
+              const key = `${a}-${b}`;
+              const existing = edgeCounts.get(key);
+              if (existing) existing.count += 1;
+              else edgeCounts.set(key, { a, b, count: 1 });
+            }
+          }
+
+          const outerStrokeW = clamp(minDim * 0.0078, 1.1, 2.2);
+          const innerStrokeW = clamp(minDim * 0.0056, 0.8, 1.55);
+
+          // Batched zero-shadowBlur glowing wireframe (fast locked 60fps in Electron)
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          // Pass 1: Soft cyan halo along silhouette edges
+          ctx.beginPath();
+          for (const edge of edgeCounts.values()) {
+            if (edge.count !== 1) continue;
+            const pa = projected[edge.a];
+            const pb = projected[edge.b];
+            ctx.moveTo(pa.x, pa.y);
+            ctx.lineTo(pb.x, pb.y);
+          }
+          ctx.strokeStyle = rgb(140, 238, 255, (state.resting ? 0.16 : 0.30) * lumFactor);
+          ctx.lineWidth = outerStrokeW * 3.1;
+          ctx.stroke();
+
+          // Pass 2: Interior front ridges
+          ctx.beginPath();
+          for (const edge of edgeCounts.values()) {
+            if (edge.count === 1) continue;
+            const pa = projected[edge.a];
+            const pb = projected[edge.b];
+            ctx.moveTo(pa.x, pa.y);
+            ctx.lineTo(pb.x, pb.y);
+          }
+          ctx.strokeStyle = rgb(230, 252, 255, (state.resting ? 0.50 : 0.74) + pulse * 0.10);
+          ctx.lineWidth = innerStrokeW;
+          ctx.stroke();
+
+          // Pass 3: Crisp luminous outer silhouette
+          ctx.beginPath();
+          for (const edge of edgeCounts.values()) {
+            if (edge.count !== 1) continue;
+            const pa = projected[edge.a];
+            const pb = projected[edge.b];
+            ctx.moveTo(pa.x, pa.y);
+            ctx.lineTo(pb.x, pb.y);
+          }
+          ctx.strokeStyle = rgb(255, 255, 255, (state.resting ? 0.74 : 0.94) + pulse * 0.05);
+          ctx.lineWidth = outerStrokeW;
+          ctx.stroke();
+          ctx.restore();
+
+          // Floating light particles (petting, booping, celebrating)
+          for (let i = live.particles.length - 1; i >= 0; i--) {
+            const pt = live.particles[i];
+            pt.life -= dt;
+            if (pt.life <= 0) {
+              live.particles.splice(i, 1);
+              continue;
+            }
+            pt.x += pt.vx * dt;
+            pt.y += pt.vy * dt;
+            pt.vx *= 0.96;
+            pt.vy *= 0.96;
+            const alpha = clamp(pt.life / pt.maxLife, 0, 1);
+            const col = pt.color === 'mint' ? [120, 255, 215] : [185, 248, 255];
+            ctx.fillStyle = rgb(col[0], col[1], col[2], alpha * 0.95);
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, pt.r * alpha, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          requestAnimationFrame(render);
+        }
+
+        void loadState();
+        void refreshHostContext();
+        requestAnimationFrame(render);
+      })();
+    </script>
+  </body>
+</html>
